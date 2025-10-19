@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: movieapi-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: MovieDb
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - movieapi-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  movieapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: movieapi-app
+    restart: always
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - MongoDbSettings__ConnectionString=mongodb://mongodb:27017
+      - MongoDbSettings__DatabaseName=MovieDb
+      - MongoDbSettings__MoviesCollectionName=Movies
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - movieapi-network
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  movieapi-network:
+    driver: bridge
